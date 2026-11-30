@@ -28,6 +28,30 @@ jobs:
           ref: v0.29.0
           fetch-depth: 1
 
+      - name: Checkout builder files
+        uses: actions/checkout@v7
+        with:
+          path: .builder
+
+      - name: Apply startup-config patch
+        run: |
+          git apply --verbose .builder/patches/config-ini.patch
+          node --check src/config-file.js
+          git status --short
+
+      - name: Use Node.js 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      # 上游 Dockerfile 只 COPY ./precompiled/*，所以要在 docker build 前重新打包，
+      # 否则镜像里的 bundle 是上游仓库里那份未打补丁的。
+      - name: Install dependencies
+        run: node .yarn/releases/yarn-3.8.7.cjs install
+
+      - name: Make bundle
+        run: node .yarn/releases/yarn-3.8.7.cjs build
+
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v4
 
@@ -65,11 +89,6 @@ jobs:
             ${{ env.image_hub }}:${{ inputs.tag }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
-
-      - name: Checkout builder files
-        uses: actions/checkout@v7
-        with:
-          path: .builder
 
       - name: Sync README to Docker Hub
         uses: peter-evans/dockerhub-description@v5

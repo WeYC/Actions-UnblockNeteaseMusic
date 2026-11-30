@@ -38,28 +38,51 @@ jobs:
           node --check src/config-file.js
           git status --short
 
-      - name: Use Node.js 20
+      - name: Use Node.js 24
         uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: 24
           cache: yarn
 
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@v4
-
       - name: Install dependencies
-        run: yarn
+        # 用仓库提交的 Yarn 3 release 入口，避免 runner 上的 yarn 1 不读 .yarnrc.yml
+        run: node .yarn/releases/yarn-3.8.7.cjs install
 
       - name: Make bundle
-        run: yarn build
+        run: node .yarn/releases/yarn-3.8.7.cjs build
+
+      # 与上游 v0.29.0 的 scripts/ci/binary.sh 对齐：
+      # @yao-pkg/pkg 6.26.0 的 --sea 模式把应用追加到官方 Node.js 26 可执行文件，
+      # 产物结构与上游 release 一致（unblockneteasemusic-win-x64.exe + .zip）。
+      - name: Install pkg
+        run: npm i -g @yao-pkg/pkg@6.26.0
 
       - name: Building executable file for ${{ matrix.target }}
         run: |
-          npx pkg --compress Brotli -t node18-${{ matrix.target }} .
-          mv "$(ls dist/*)" "$(ls dist/* | sed 's/server/unblockneteasemusic-${{ matrix.target }}/g')"
-          echo "ASSET_NAME=$(ls dist)" >> $GITHUB_ENV
+          pkg . --sea --compress Brotli \
+            --targets node26.2.0-${{ matrix.target }} \
+            --output "dist/unblockneteasemusic-${{ matrix.target }}.exe"
+          ls -l dist
 
-      # 配置文件改由 exe 首次启动时就地自动生成，不再随包发布（旧生成步骤见 6a83d35）
+      - name: Package the executable for ${{ matrix.target }}
+        run: |
+          work="$(mktemp -d)"
+          cp "dist/unblockneteasemusic-${{ matrix.target }}.exe" "$work/unblockneteasemusic.exe"
+          (cd "$work" && zip -q -9 "$OLDPWD/dist/unblockneteasemusic-${{ matrix.target }}.zip" unblockneteasemusic.exe)
+          rm -rf "$work"
+          echo "ASSET_NAME=unblockneteasemusic-${{ matrix.target }}" >> $GITHUB_ENV
+          ls -l dist
+
+      - name: Smoke test the executable
+        run: |
+          exe="dist/unblockneteasemusic-${{ matrix.target }}.exe"
+          test -s "$exe"
+          size=$(stat -c%s "$exe")
+          echo "executable size: $size bytes"
+          # 校验确实是 SEA 产物（官方 Node 可执行文件尾部注入了 blob）
+          grep -qa "NODE_SEA_BLOB" "$exe"
+          test "$size" -gt 50000000
+          unzip -l "dist/unblockneteasemusic-${{ matrix.target }}.zip"
 
       - name: Publishing to GitHub Artifacts
         uses: actions/upload-artifact@v7
