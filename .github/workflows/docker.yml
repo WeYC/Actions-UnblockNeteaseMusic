@@ -21,17 +21,12 @@ jobs:
       packages: write
     steps:
       - name: Checkout
+        # 固定拉取上游发版 tag v0.29.0（已含原 PR #1754 的 xeapi 适配）
         uses: actions/checkout@v7
         with:
           repository: UnblockNeteaseMusic/server
-          ref: enhanced
-          fetch-depth: 0
-
-      - name: Merge PR #1754
-        run: |
-          git fetch origin pull/1754/head:pr-1754
-          git merge --no-edit pr-1754
-          git log --oneline -5
+          ref: v0.29.0
+          fetch-depth: 1
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v4
