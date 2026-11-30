@@ -6,8 +6,6 @@
 
 ## 特性
 
-- 固定上游 tag 构建：直接拉 `v0.29.0` 源码，不再跟随 `enhanced` 分支，也不在构建时合并 PR
-- 原 PR [#1754](https://github.com/UnblockNeteaseMusic/server/pull/1754)（新客户端 `xeapi` 适配）已由上游合入，`v0.29.0` 起原生支持
 - 首次运行自动生成 `config.ini` 并自动读取
 
 ## v0.29.0 主要变化
@@ -58,18 +56,6 @@ docker run -d -p 8080:8080 -p 8081:8081 weycovo/unblockneteasemusic:0.29.0
 ```
 
 镜像基于上游 `v0.29.0` 的 `Dockerfile`，多架构：`linux/amd64`、`linux/arm64`、`linux/arm/v6`、`linux/arm/v7`。
-
-## 构建
-
-两个 workflow 均为手动触发（`workflow_dispatch`）：
-
-| Workflow | 产物 |
-|---|---|
-| `Build` | `unblockneteasemusic-win-x64.exe`（artifact + Release） |
-| `Build Docker Image` | `ghcr.io/weyc/unblockneteasemusic`、`weycovo/unblockneteasemusic` |
-
-- 源码：`UnblockNeteaseMusic/server` @ `v0.29.0`
-- 启动配置补丁：`patches/config-ini.patch`（提供 `config.ini` 读取能力）
 
 ## 说明
 
